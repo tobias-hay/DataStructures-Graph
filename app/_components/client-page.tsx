@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import type { Edges, Nodes, Paths } from "@/types/file";
 import FileImportFlow from "./file-import";
-import ManualAddFlow from "./manual-add";
 
 export default function ClientPage() {
 	const [nodes, setNodes] = useState<Nodes>([]);
@@ -20,8 +19,8 @@ export default function ClientPage() {
 				setPaths={setPaths}
 			/>
 			<Separator />
-			<ManualAddFlow />
-			<Separator />
+			{/* <ManualAddFlow nodes={nodes} paths={paths} setPaths={setPaths} />
+			<Separator /> */}
 			<Button>Show Traversals</Button>
 		</>
 	);
