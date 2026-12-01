@@ -13,5 +13,11 @@ export interface Node {
 	weight: number;
 	description: string;
 }
-
 export type Nodes = Array<Node>;
+
+export interface Edge {
+	stNodeId: number;
+	enNodeId: number;
+	biDir: boolean;
+}
+export type Edges = Array<Edge>;

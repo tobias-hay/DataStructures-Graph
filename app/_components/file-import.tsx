@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
-import { type Nodes, UploadState } from "@/types/file";
+import { type Edges, type Nodes, UploadState } from "@/types/file";
 
 const variants = {
 	default: {
@@ -44,9 +44,13 @@ type DragEvent = React.DragEvent<HTMLLabelElement>;
 
 type FileImportFlowProps = {
 	setNodes: Dispatch<SetStateAction<Nodes>>;
+	setEdges: Dispatch<SetStateAction<Edges>>;
 };
 
-export default function FileImportFlow({ setNodes }: FileImportFlowProps) {
+export default function FileImportFlow({
+	setNodes,
+	setEdges,
+}: FileImportFlowProps) {
 	const [state, setState] = useState<UploadState>(UploadState.DEFAULT);
 	const [headText, setHeadText] = useState(variants[state].headText);
 	const [innerText, setInnerText] = useState(variants[state].subText);
@@ -91,6 +95,7 @@ export default function FileImportFlow({ setNodes }: FileImportFlowProps) {
 	}
 
 	function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+		setInputError("");
 		const reader = new FileReader();
 		const files = e.target.files;
 
@@ -123,6 +128,9 @@ export default function FileImportFlow({ setNodes }: FileImportFlowProps) {
 
 					// Parse Nodes
 					parseNodes(lines);
+
+					// Parse graph edges
+					parseEdges(lines);
 
 					setState(UploadState.SUCCESS);
 
@@ -222,6 +230,73 @@ export default function FileImportFlow({ setNodes }: FileImportFlowProps) {
 				});
 
 				return n;
+			});
+		}
+	}
+
+	function parseEdges(lines: Array<string>) {
+		// biome-ignore lint/style/noNonNullAssertion: Array has at least one elm at this point
+		const rawEdgeLineCount = lines.shift()!;
+		const edgeLineCount = parseInt(rawEdgeLineCount, 10);
+
+		if (Number.isNaN(edgeLineCount)) {
+			errorFileInput("File parse error: unknown number of edge input lines");
+			return;
+		}
+
+		for (let i = 0; i < edgeLineCount; i++) {
+			const rawEdgeLine = lines.shift();
+
+			if (rawEdgeLine === undefined) {
+				errorFileInput(
+					`File parse error: less lines of edge info found then claimed (${edgeLineCount - i} claimed left)`,
+				);
+				return;
+			}
+
+			const splitLine = rawEdgeLine.split(" ");
+			if (splitLine.length !== 3) {
+				errorFileInput(
+					"File parse error: edge data line has incorrect number of data fields",
+				);
+				return;
+			}
+
+			const rawStNodeId = splitLine.shift();
+			const rawEnNodeId = splitLine.shift();
+			const rawDir = splitLine.shift();
+
+			if (
+				rawStNodeId === undefined ||
+				rawEnNodeId === undefined ||
+				rawDir === undefined
+			) {
+				errorFileInput("File parse error: unable to parse all expected parts");
+				return;
+			}
+
+			const stNodeId = parseInt(rawStNodeId, 10);
+			const enNodeId = parseInt(rawEnNodeId, 10);
+			const dir = parseInt(rawDir.replace("\r", ""), 10);
+
+			if (
+				Number.isNaN(stNodeId) ||
+				Number.isNaN(enNodeId) ||
+				Number.isNaN(dir)
+			) {
+				errorFileInput("File parse error: unable to parse number based values");
+				return;
+			}
+
+			setEdges((e) => {
+				e.push({
+					stNodeId,
+					enNodeId,
+					biDir: dir === 2,
+				});
+
+				console.log(e);
+				return e;
 			});
 		}
 	}
