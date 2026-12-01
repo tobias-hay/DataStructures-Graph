@@ -1,6 +1,6 @@
 import { Geist_Mono, Public_Sans, Space_Grotesk } from "next/font/google";
 
-import "./globals.css";
+import "../styles/globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 
