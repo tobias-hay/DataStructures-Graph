@@ -1,4 +1,4 @@
-import ClientPage from "./_components/client_page";
+import ClientPage from "./_components/client-page";
 
 export default function Page() {
 	return (
