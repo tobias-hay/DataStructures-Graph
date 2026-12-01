@@ -21,3 +21,14 @@ export interface Edge {
 	biDir: boolean;
 }
 export type Edges = Array<Edge>;
+
+export enum Algorithm {
+	DIJKSTRA,
+	A_STAR,
+}
+export interface Path {
+	stNodeId: number;
+	enNodeId: number;
+	algo: Algorithm;
+}
+export type Paths = Array<Path>;

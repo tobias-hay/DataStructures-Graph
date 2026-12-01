@@ -10,7 +10,13 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
-import { type Edges, type Nodes, UploadState } from "@/types/file";
+import {
+	Algorithm,
+	type Edges,
+	type Nodes,
+	type Paths,
+	UploadState,
+} from "@/types/file";
 
 const variants = {
 	default: {
@@ -45,11 +51,13 @@ type DragEvent = React.DragEvent<HTMLLabelElement>;
 type FileImportFlowProps = {
 	setNodes: Dispatch<SetStateAction<Nodes>>;
 	setEdges: Dispatch<SetStateAction<Edges>>;
+	setPaths: Dispatch<SetStateAction<Paths>>;
 };
 
 export default function FileImportFlow({
 	setNodes,
 	setEdges,
+	setPaths,
 }: FileImportFlowProps) {
 	const [state, setState] = useState<UploadState>(UploadState.DEFAULT);
 	const [headText, setHeadText] = useState(variants[state].headText);
@@ -131,6 +139,9 @@ export default function FileImportFlow({
 
 					// Parse graph edges
 					parseEdges(lines);
+
+					// Parse graph paths
+					parsePaths(lines);
 
 					setState(UploadState.SUCCESS);
 
@@ -293,6 +304,63 @@ export default function FileImportFlow({
 					stNodeId,
 					enNodeId,
 					biDir: dir === 2,
+				});
+
+				console.log(e);
+				return e;
+			});
+		}
+	}
+
+	function parsePaths(lines: Array<string>) {
+		// biome-ignore lint/style/noNonNullAssertion: Array has at least one elm at this point
+		const rawPathLineCount = lines.shift()!;
+		const pathLineCount = parseInt(rawPathLineCount, 10);
+
+		if (Number.isNaN(pathLineCount)) {
+			errorFileInput("File parse error: unknown number of path input lines");
+			return;
+		}
+
+		for (let i = 0; i < pathLineCount; i++) {
+			const rawPathLine = lines.shift();
+
+			if (rawPathLine === undefined) {
+				errorFileInput(
+					`File parse error: less lines of path info found then claimed (${pathLineCount - i} claimed left)`,
+				);
+				return;
+			}
+
+			const splitLine = rawPathLine.split(" ");
+			if (splitLine.length !== 2) {
+				errorFileInput(
+					"File parse error: path data line has incorrect number of data fields",
+				);
+				return;
+			}
+
+			const rawStNodeId = splitLine.shift();
+			const rawEnNodeId = splitLine.shift();
+
+			if (rawStNodeId === undefined || rawEnNodeId === undefined) {
+				errorFileInput("File parse error: unable to parse all expected parts");
+				return;
+			}
+
+			const stNodeId = parseInt(rawStNodeId, 10);
+			const enNodeId = parseInt(rawEnNodeId.replace("\r", ""), 10);
+
+			if (Number.isNaN(stNodeId) || Number.isNaN(enNodeId)) {
+				errorFileInput("File parse error: unable to parse number based values");
+				return;
+			}
+
+			setPaths((e) => {
+				e.push({
+					stNodeId,
+					enNodeId,
+					algo: Algorithm.DIJKSTRA,
 				});
 
 				console.log(e);
