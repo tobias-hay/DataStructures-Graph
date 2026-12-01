@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import type { Edges, Nodes, Paths } from "@/types/file";
 import FileImportFlow from "./file-import";
@@ -20,6 +21,8 @@ export default function ClientPage() {
 			/>
 			<Separator />
 			<ManualAddFlow />
+			<Separator />
+			<Button>Show Traversals</Button>
 		</>
 	);
 }
