@@ -9,8 +9,8 @@ import {
 	FileUp,
 } from "lucide-react";
 import type React from "react";
-import { useEffect, useState } from "react";
-import { UploadState } from "@/types/file";
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
+import { type Nodes, UploadState } from "@/types/file";
 
 const variants = {
 	default: {
@@ -42,13 +42,18 @@ const variants = {
 
 type DragEvent = React.DragEvent<HTMLLabelElement>;
 
-export default function FileImportFlow() {
+type FileImportFlowProps = {
+	setNodes: Dispatch<SetStateAction<Nodes>>;
+};
+
+export default function FileImportFlow({ setNodes }: FileImportFlowProps) {
 	const [state, setState] = useState<UploadState>(UploadState.DEFAULT);
 	const [headText, setHeadText] = useState(variants[state].headText);
 	const [innerText, setInnerText] = useState(variants[state].subText);
 	const [Icon, setIcon] = useState<
 		React.ForwardRefExoticComponent<React.SVGProps<SVGSVGElement>>
 	>(variants[state].icon);
+	const [inputError, setInputError] = useState("");
 
 	useEffect(() => {
 		setHeadText(variants[state].headText);
@@ -64,6 +69,7 @@ export default function FileImportFlow() {
 	function onDragEnter(e: DragEvent) {
 		e.preventDefault();
 		setState(UploadState.HOVERING);
+		setInputError("");
 	}
 
 	function onDragLeave(e: DragEvent) {
@@ -84,6 +90,142 @@ export default function FileImportFlow() {
 		input.dispatchEvent(new Event("change", { bubbles: true }));
 	}
 
+	function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+		const reader = new FileReader();
+		const files = e.target.files;
+
+		if (files) {
+			if (files.length !== 1) {
+				errorFileInput("Select only a single file to import a graph from");
+				return;
+			}
+
+			if (
+				files[0].type !== "text/plain" &&
+				!files[0].name.toLowerCase().endsWith(".dat")
+			) {
+				errorFileInput(`File type (${files[0].type}) was not recognized`);
+				return;
+			}
+
+			reader.onload = (e) => {
+				const graphData = e.target?.result as string;
+
+				console.log(graphData);
+
+				try {
+					const lines = graphData.split("\n");
+
+					if (lines.length <= 2) {
+						errorFileInput("No lines of config in the graph config file");
+						return;
+					}
+
+					// Parse Nodes
+					parseNodes(lines);
+
+					setState(UploadState.SUCCESS);
+
+					return;
+				} catch (error) {
+					errorFileInput();
+					console.error(error);
+					return;
+				}
+			};
+
+			reader.onerror = (e) => {
+				errorFileInput();
+				console.error(e);
+				return;
+			};
+
+			reader.readAsText(files[0]);
+		} else {
+			errorFileInput("No files selected");
+			return;
+		}
+	}
+
+	function errorFileInput(description?: string) {
+		setState(UploadState.ERROR);
+		if (description) setInputError(description);
+	}
+
+	function parseNodes(lines: Array<string>) {
+		// biome-ignore lint/style/noNonNullAssertion: Array has at least one elm at this point
+		const rawNodeLineCount = lines.shift()!;
+		const nodeLineCount = parseInt(rawNodeLineCount, 10);
+
+		if (Number.isNaN(nodeLineCount)) {
+			errorFileInput("File parse error: unknown number of node input lines");
+			return;
+		}
+
+		for (let i = 0; i < nodeLineCount; i++) {
+			const rawNodeLine = lines.shift();
+
+			if (rawNodeLine === undefined) {
+				errorFileInput(
+					`File parse error: less lines of node info found then claimed (${nodeLineCount - i} claimed left)`,
+				);
+				return;
+			}
+
+			const splitLine = rawNodeLine.split(",");
+			if (splitLine.length !== 5) {
+				errorFileInput(
+					"File parse error: node data line has incorrect number of data fields",
+				);
+				return;
+			}
+
+			const rawNodeId = splitLine.shift();
+			const rawLat = splitLine.shift();
+			const rawLong = splitLine.shift();
+			const rawWeight = splitLine.shift();
+			const label = splitLine.shift();
+
+			if (
+				rawNodeId === undefined ||
+				rawLat === undefined ||
+				rawLong === undefined ||
+				rawWeight === undefined ||
+				label === undefined
+			) {
+				errorFileInput("File parse error: unable to parse all expected parts");
+				return;
+			}
+
+			const nodeId = parseInt(rawNodeId, 10);
+			const lat = parseFloat(rawLat);
+			const long = parseFloat(rawLong);
+			const weight = parseFloat(rawWeight);
+
+			if (
+				Number.isNaN(nodeId) ||
+				Number.isNaN(lat) ||
+				Number.isNaN(long) ||
+				Number.isNaN(weight)
+			) {
+				errorFileInput("File parse error: unable to parse number based value");
+				return;
+			}
+
+			setNodes((n) => {
+				n.push({
+					id: nodeId,
+					lat,
+					long,
+					weight,
+					description: label.replace("\r", ""),
+				});
+
+				return n;
+			});
+		}
+	}
+
 	return (
 		<div className="flex flex-col items-start w-1/2 gap-2">
 			<h2 className="text-lg">Import Graph By File</h2>
@@ -91,7 +233,7 @@ export default function FileImportFlow() {
 				htmlFor="graph-import-input"
 				className={cn(
 					clsx(
-						"w-full h-64 rounded-md border border-border border-dashed flex flex-col items-center gap-2 justify-center",
+						"w-full h-64 rounded-md border border-border border-dashed flex flex-col items-center gap-2 justify-center cursor-pointer",
 						{
 							"text-success border-success": state === UploadState.SUCCESS,
 							"text-primary border-primary":
@@ -114,10 +256,11 @@ export default function FileImportFlow() {
 			<input
 				id="graph-import-input"
 				type="file"
-				accept="text/plain"
 				max={1}
 				className="hidden"
+				onChange={onFileChange}
 			/>
+			<p className="text-sm text-destructive">{inputError}</p>
 		</div>
 	);
 }

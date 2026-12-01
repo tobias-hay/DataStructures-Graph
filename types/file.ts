@@ -5,3 +5,13 @@ export enum UploadState {
 	SUCCESS = "success",
 	ERROR = "error",
 }
+
+export interface Node {
+	id: number;
+	lat: number;
+	long: number;
+	weight: number;
+	description: string;
+}
+
+export type Nodes = Array<Node>;
